@@ -43,7 +43,8 @@ if [[ $(git -C firewood9000 rev-parse HEAD) != "$firewood_commit" || -n $(git -C
 fi
 
 export RUSTUP_TOOLCHAIN=1.100.1
-export CARGO_TARGET_DIR="$REPO_ROOT/firewood9000/target"
+# Keep Cargo intermediates outside the library paths scanned by cgo.
+export CARGO_TARGET_DIR="$REPO_ROOT/tmp/firewood9000"
 echo "Building Firewood 9000 at $firewood_commit with [$(rustc --version)]..."
 cargo build --locked --release --manifest-path firewood9000/Cargo.toml -p firewood-ffi
 
