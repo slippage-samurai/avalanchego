@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/ava-labs/libevm/common"
 	"github.com/ava-labs/libevm/core"
 	"github.com/ava-labs/libevm/core/rawdb"
+	"github.com/ava-labs/libevm/ethdb"
 	"github.com/ava-labs/libevm/event"
 	"github.com/ava-labs/libevm/libevm"
 	"go.uber.org/zap"
@@ -78,6 +80,17 @@ func (vm *VM) AcceptBlock(ctx context.Context, b *blocks.Block) error {
 			// no notion of the former in [rawdb]. Furthermore, the LAST label
 			// is reserved for the last executed so it too isn't persisted here.
 			rawdb.WriteFinalizedBlockHash(batch, b.LastSettled().Hash())
+		}
+
+		if history := vm.snowCtx.BlockHistory; history != 0 {
+			// Settlement can lag acceptance. Never prune from the accepted tip.
+			for _, settled := range settles {
+				if h := settled.Height(); h > 0 && h-1 > history {
+					if err := vm.pruneBlock(batch, h-history-1); err != nil {
+						return err
+					}
+				}
+			}
 		}
 
 		rawdb.WriteBlock(batch, b.EthBlock())
@@ -169,6 +182,24 @@ func (vm *VM) AcceptBlock(ctx context.Context, b *blocks.Block) error {
 		vm.consensusCritical.Delete(h)
 	}
 	return nil
+}
+
+func (vm *VM) pruneBlock(batch ethdb.Batch, height uint64) error {
+	hash := rawdb.ReadCanonicalHash(vm.db, height)
+	if hash == (common.Hash{}) {
+		// A freshly synced chain only has a short prefix before its checkpoint.
+		return nil
+	}
+	body := rawdb.ReadBody(vm.db, hash, height)
+	if body == nil {
+		return fmt.Errorf("missing canonical block body at height %d", height)
+	}
+	for _, tx := range body.Transactions {
+		rawdb.DeleteTxLookupEntry(batch, tx.Hash())
+	}
+	rawdb.DeleteBlock(batch, hash, height)
+	rawdb.DeleteCanonicalHash(batch, height)
+	return vm.xdb.Prune(batch, height)
 }
 
 // LastAccepted returns the ID of the last block received by [VM.AcceptBlock].

@@ -132,6 +132,9 @@ func (h *hooks) BlockRebuilderFrom(b *types.Block) (hook.BlockBuilder[*hookTx], 
 }
 
 func (h *hooks) ExecutionResultsDB(dataDir string) (saetypes.ExecutionResults, error) {
+	if h.ctx.BlockHistory != 0 {
+		return saetypes.ExecutionResults{Inline: true}, nil
+	}
 	db, err := blockdb.New(
 		blockdb.DefaultConfig().WithDir(dataDir),
 		h.ctx.Log,

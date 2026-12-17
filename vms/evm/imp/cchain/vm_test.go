@@ -106,6 +106,7 @@ type (
 		clock        *saetest.Clock
 		vmConfig     config
 		db           database.Database
+		blockHistory uint64
 		chainDataDir string
 		state        snow.State
 		upgrades     upgrade.Config
@@ -375,6 +376,7 @@ func tryNewSUT(tb testing.TB, opts ...sutOption) (*SUT, error) {
 	memory := atomic.NewMemory(sharedMemoryDB)
 
 	snowCtx := snowtest.Context(tb, snowtest.CChainID)
+	snowCtx.BlockHistory = cfg.blockHistory
 	snowCtx.ChainDataDir = cfg.chainDataDir
 	snowCtx.NodeID = cfg.nodeID
 	snowCtx.NetworkID = cfg.networkID
@@ -1392,6 +1394,45 @@ func TestVerifyDuringBootstrappingChecksSettledMarker(t *testing.T) {
 		err = restarted.VerifyBlock(restartedCtx, nil, parsed)
 		require.ErrorContainsf(t, err, "settled height mismatch", "%T.VerifyBlock(tampered settler)", restarted.VM)
 	})
+}
+
+func TestCompactValidatorRestart(t *testing.T) {
+	key := txtest.NewKey(t)
+	sender := key.EthAddress()
+	timeOpt, clock := withVMTime(testStartTime)
+	const history = 8
+	opts := []sutOption{
+		withMaxAllocFor(sender), timeOpt, withDB(memdb.New()), withChainDataDir(t.TempDir()),
+		withCommitInterval(2), options.Func[sutConfig](func(c *sutConfig) { c.blockHistory = history }),
+	}
+	ctx, s := newSUT(t, opts...)
+	w := newWallet(key, s.ctx, s.Client)
+	var idsByHeight []ids.ID
+	for range 2 * history {
+		b := s.issueAndExecute(ctx, t, w.newMinimalTx(t))
+		idsByHeight = append(idsByHeight, b.ID())
+		clock.AdvanceToSettle(ctx, t, b)
+	}
+	require.NoError(t, s.Shutdown(ctx))
+	ctx, s = newSUT(t, opts...)
+	require.Equal(t, idsByHeight[len(idsByHeight)-1], s.LastAcceptedID(ctx, t))
+	_, err := s.GetBlockIDAtHeight(ctx, 0)
+	require.NoError(t, err)
+	_, err = s.GetBlock(ctx, idsByHeight[0])
+	require.ErrorIs(t, err, database.ErrNotFound)
+	_, err = s.GetBlockIDAtHeight(ctx, 1)
+	require.ErrorIs(t, err, database.ErrNotFound)
+	for _, id := range idsByHeight[history-2:] {
+		_, err := s.GetBlock(ctx, id)
+		require.NoError(t, err)
+	}
+	got, err := s.EthClient().NonceAt(ctx, sender, nil)
+	require.NoError(t, err)
+	require.Equal(t, uint64(len(idsByHeight)), got)
+	w = newWallet(key, s.ctx, s.Client)
+	w.nonce = got
+	b := s.issueAndExecute(ctx, t, w.newMinimalTx(t))
+	require.Equal(t, uint64(len(idsByHeight)+1), b.Height())
 }
 
 // Restarting with a settled asynchronous block requires the chain data

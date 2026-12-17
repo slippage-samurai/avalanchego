@@ -152,11 +152,7 @@ func (b *Block) MarkExecuted(
 // `Write()`n (yeah, it's a word now) after all disk artefacts are persisted.
 func (b *Block) markExecutedOnDisk(batch ethdb.Batch, xdb saetypes.ExecutionResults, e *executionResults) error {
 	if !b.Synchronous() {
-		n := b.NumberU64()
-		if err := xdb.Put(n, e.MarshalCanoto()); err != nil {
-			return err
-		}
-		if err := xdb.Sync(n, n); err != nil {
+		if err := xdb.Write(batch, b.NumberU64(), e.MarshalCanoto()); err != nil {
 			return err
 		}
 	}
@@ -289,7 +285,7 @@ func (b *Block) RestoreExecutionArtefacts(db ethdb.Database, xdb saetypes.Execut
 	if b.Synchronous() {
 		e, err = b.synchronousExecutionResults()
 	} else {
-		e, err = loadExecutionResults(xdb, b.NumberU64())
+		e, err = loadExecutionResults(db, xdb, b.NumberU64())
 	}
 	if err != nil {
 		return fmt.Errorf("%w: block %d (%#x): %w", ErrMissingExecutionResults, b.NumberU64(), b.Hash(), err)
@@ -362,8 +358,8 @@ func (b *Block) headerBaseFee() uint64 {
 	}
 }
 
-func loadExecutionResults(xdb saetypes.ExecutionResults, blockNum uint64) (*executionResults, error) {
-	buf, err := xdb.Get(blockNum)
+func loadExecutionResults(db ethdb.KeyValueReader, xdb saetypes.ExecutionResults, blockNum uint64) (*executionResults, error) {
+	buf, err := xdb.Read(db, blockNum)
 	if err != nil {
 		return nil, err
 	}
