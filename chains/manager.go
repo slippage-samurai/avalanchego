@@ -524,6 +524,10 @@ func (m *manager) buildChain(chainParams ChainParameters, sb subnets.Subnet) (*c
 		VertexAcceptor: m.VertexAcceptorGroup,
 	}
 
+	if chainParams.SubnetID == constants.PrimaryNetworkID {
+		ctx.BlockHistory = m.SubnetConfigs[constants.PrimaryNetworkID].ProposerNumHistoricalBlocks
+	}
+
 	// Get a factory for the vm we want to use on our chain
 	vmFactory, err := m.VMManager.GetFactory(chainParams.VMID)
 	if err != nil {

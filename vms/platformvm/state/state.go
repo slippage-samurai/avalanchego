@@ -2558,6 +2558,9 @@ func (s *State) writeBlocks() error {
 		// referencing additional data (because of shared byte slices) that
 		// would not be properly accounted for in the cache sizing.
 		s.blockCache.Evict(blkID)
+		if err := avax.PruneBlock(blkHeight, s.ctx.BlockHistory, s.blockIDDB, s.blockDB, s.blockIDCache, s.blockCache); err != nil {
+			return fmt.Errorf("pruning block history: %w", err)
+		}
 		if err := s.blockDB.Put(blkID[:], blkBytes); err != nil {
 			return fmt.Errorf("failed to write block %s: %w", blkID, err)
 		}

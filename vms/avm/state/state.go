@@ -112,8 +112,9 @@ type State interface {
  *   '-- lastAcceptedKey -> lastAccepted
  */
 type state struct {
-	parser block.Parser
-	db     *versiondb.Database
+	blockHistory uint64
+	parser       block.Parser
+	db           *versiondb.Database
 
 	modifiedUTXOs map[ids.ID]*avax.UTXO // map of modified UTXOID -> *UTXO if the UTXO is nil, it has been removed
 	utxoDB        database.Database
@@ -142,6 +143,16 @@ func New(
 	parser block.Parser,
 	metrics prometheus.Registerer,
 	trackChecksums bool,
+) (State, error) {
+	return NewWithHistory(db, parser, metrics, trackChecksums, 0)
+}
+
+func NewWithHistory(
+	db *versiondb.Database,
+	parser block.Parser,
+	metrics prometheus.Registerer,
+	trackChecksums bool,
+	history uint64,
 ) (State, error) {
 	utxoDB := prefixdb.New(utxoPrefix, db)
 	txDB := prefixdb.New(txPrefix, db)
@@ -182,8 +193,9 @@ func New(
 	}
 
 	return &state{
-		parser: parser,
-		db:     db,
+		blockHistory: history,
+		parser:       parser,
+		db:           db,
 
 		modifiedUTXOs: make(map[ids.ID]*avax.UTXO),
 		utxoDB:        utxoDB,
@@ -483,6 +495,9 @@ func (s *state) writeBlocks() error {
 
 		delete(s.addedBlocks, blkID)
 		s.blockCache.Put(blkID, blk)
+		if err := avax.PruneBlock(blk.Height(), s.blockHistory, s.blockIDDB, s.blockDB, s.blockIDCache, s.blockCache); err != nil {
+			return fmt.Errorf("pruning block history: %w", err)
+		}
 		if err := s.blockDB.Put(blkID[:], blkBytes); err != nil {
 			return fmt.Errorf("failed to add block: %w", err)
 		}

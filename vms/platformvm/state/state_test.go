@@ -1354,6 +1354,44 @@ func copyValidatorSet(
 	return result
 }
 
+func TestPrunedBlockHistory(t *testing.T) {
+	require := require.New(t)
+	db := memdb.New()
+	s := newTestState(t, db)
+	s.ctx.BlockHistory = 2
+	genesis := s.GetLastAccepted()
+	parent := genesis
+	var expired ids.ID
+	for height := uint64(1); height <= 4; height++ {
+		b, err := platform.NewBanffStandardBlock(s.GetTimestamp(), parent, height, nil)
+		require.NoError(err)
+		s.AddStatelessBlock(b)
+		s.SetLastAccepted(b.ID())
+		s.SetHeight(height)
+		require.NoError(s.Commit())
+		parent = b.ID()
+		if height == 1 {
+			expired = parent
+			_, err = s.GetStatelessBlock(expired)
+			require.NoError(err)
+		}
+	}
+	for range 2 {
+		_, err := s.GetStatelessBlock(expired)
+		require.ErrorIs(err, database.ErrNotFound)
+		_, err = s.GetBlockIDAtHeight(1)
+		require.ErrorIs(err, database.ErrNotFound)
+		_, err = s.GetBlockIDAtHeight(2)
+		require.NoError(err)
+		_, err = s.GetStatelessBlock(genesis)
+		require.NoError(err)
+		require.Equal(parent, s.GetLastAccepted())
+		_, err = s.GetCurrentValidator(constants.PrimaryNetworkID, defaultValidatorNodeID)
+		require.NoError(err)
+		s = newTestState(t, db)
+	}
+}
+
 func TestParsedStateBlock(t *testing.T) {
 	var (
 		require = require.New(t)
