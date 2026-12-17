@@ -18,6 +18,7 @@ import (
 	"github.com/ava-labs/libevm/common"
 	"github.com/ava-labs/libevm/common/hexutil"
 	"github.com/ava-labs/libevm/core"
+	"github.com/ava-labs/libevm/core/rawdb"
 	"github.com/ava-labs/libevm/event"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
@@ -338,11 +339,12 @@ func TestBootstrappedSynchronousRPCs(t *testing.T) {
 		},
 		{
 			name:  "hashdb_pruning",
+			opts:  []sutOption{withScheme(rawdb.HashScheme)},
 			calls: fixture.RPCCalls,
 		},
 		{
 			name:  "hashdb_pruning_no_snapshot",
-			opts:  []sutOption{withSnapshotDisabled()},
+			opts:  []sutOption{withScheme(rawdb.HashScheme), withSnapshotDisabled()},
 			calls: fixture.RPCCalls,
 		},
 		{

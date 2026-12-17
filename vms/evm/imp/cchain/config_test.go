@@ -94,9 +94,17 @@ func TestParseConfig(t *testing.T) {
 
 		// State & trie
 		{
-			name: "state/pruning_disabled",
-			json: `{"pruning-enabled":false}`,
-			want: with(func(c *config) { c.Pruning = false }),
+			name:    "state/firewood_archive",
+			json:    `{"pruning-enabled":false}`,
+			wantErr: testerr.Is(errFirewoodArchive),
+		},
+		{
+			name: "state/hash_archive",
+			json: `{"state-scheme":"hash","pruning-enabled":false}`,
+			want: with(func(c *config) {
+				c.StateScheme = rawdb.HashScheme
+				c.Pruning = false
+			}),
 		},
 		{
 			name: "state_scheme",
@@ -111,7 +119,7 @@ func TestParseConfig(t *testing.T) {
 		},
 		{
 			name:      "state/hash_commit_interval_production_network",
-			json:      `{"commit-interval":256}`,
+			json:      `{"state-scheme":"hash","commit-interval":256}`,
 			networkID: constants.MainnetID,
 			wantErr:   testerr.Is(errProductionCommitInterval),
 		},
@@ -268,7 +276,7 @@ func TestParseConfig(t *testing.T) {
 				"min-price-target":500,
 				"gas-target":1500,
 				"min-delay-target":3000,
-				"pruning-enabled":false,
+				"pruning-enabled":true,
 				"state-scheme":"firewood",
 				"commit-interval":256,
 				"trie-clean-cache":256,
@@ -291,7 +299,7 @@ func TestParseConfig(t *testing.T) {
 				PriceTarget:                  new(gas.Price(500)),
 				GasTarget:                    new(gas.Gas(1500)),
 				MinDelayTarget:               new(uint64(3000)),
-				Pruning:                      false,
+				Pruning:                      true,
 				StateScheme:                  firewood.Scheme,
 				CommitInterval:               256,
 				TrieCleanCache:               256,

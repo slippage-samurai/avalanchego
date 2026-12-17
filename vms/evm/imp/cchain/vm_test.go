@@ -244,6 +244,7 @@ func withVMTime(startTime time.Time) (sutOption, *saetest.Clock) {
 // withArchival disables pruning, persisting every state root.
 func withArchival() sutOption {
 	return options.Func[sutConfig](func(c *sutConfig) {
+		c.vmConfig.StateScheme = rawdb.HashScheme
 		c.vmConfig.Pruning = false
 	})
 }
@@ -258,7 +259,7 @@ func withCommitInterval(n uint64) sutOption {
 // schemes are the triedb schemes supported.
 var schemes = []string{rawdb.HashScheme, firewood.Scheme}
 
-// withScheme selects the triedb scheme. Defaults to HashDB.
+// withScheme selects the triedb scheme.
 func withScheme(scheme string) sutOption {
 	return options.Func[sutConfig](func(c *sutConfig) {
 		c.vmConfig.StateScheme = scheme
@@ -848,11 +849,11 @@ func TestStatefulRPCsReconstructExtraState(t *testing.T) {
 	}{
 		{
 			name: "hashdb_pruning",
-			opts: []sutOption{withCommitInterval(commitInterval)},
+			opts: []sutOption{withScheme(rawdb.HashScheme), withCommitInterval(commitInterval)},
 		},
 		{
 			name: "firewood_commit_interval",
-			opts: []sutOption{withScheme(firewood.Scheme), withArchival(), withCommitInterval(commitInterval)},
+			opts: []sutOption{withScheme(firewood.Scheme), withCommitInterval(commitInterval)},
 		},
 	}
 

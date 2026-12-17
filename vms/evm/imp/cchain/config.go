@@ -126,6 +126,7 @@ type internalConfig struct {
 // defaultConfig returns the config used when an operator leaves a field unset.
 func defaultConfig() config {
 	return config{
+		StateScheme:                  firewood.Scheme,
 		Pruning:                      true,
 		StateSyncEnabled:             true,
 		CommitInterval:               saedb.DefaultCommitInterval,
@@ -138,6 +139,8 @@ func defaultConfig() config {
 		ResolvePendingToLastExecuted: true, // support Foundry's cast and geth/libevm's bound contracts
 	}
 }
+
+var errFirewoodArchive = errors.New("Firewood 9000 requires pruning-enabled=true")
 
 var errProductionCommitInterval = fmt.Errorf("production networks must use the commit interval %d", saedb.DefaultCommitInterval)
 
@@ -171,6 +174,9 @@ func parseConfig(snowCtx *snow.Context, b []byte) (config, error) {
 		)
 	}
 
+	if c.StateScheme == firewood.Scheme && !c.Pruning {
+		return config{}, errFirewoodArchive
+	}
 	saeCfg := c.saeConfig(nil)
 	if err := saeCfg.RPCConfig.Verify(); err != nil {
 		return config{}, err
