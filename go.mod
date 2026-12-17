@@ -217,3 +217,5 @@ replace (
 	github.com/ava-labs/avalanchego/graft/simplex => ./graft/simplex
 	github.com/ava-labs/avalanchego/graft/subnet-evm => ./graft/subnet-evm
 )
+
+replace github.com/ava-labs/firewood-go/ffi => ./firewood9000/ffi
