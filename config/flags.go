@@ -326,6 +326,7 @@ func addNodeFlags(fs *pflag.FlagSet) {
 	fs.Duration(SimplexMaxRebroadcastWaitKey, simplex.DefaultParameters.MaxRebroadcastWait, "Time to retry message transmission in case of network instability")
 
 	// ProposerVM
+	fs.Bool(CompactValidatorKey, false, "Prune older Primary Network block history on P, X and C. Use a fresh data directory. Historical requests may be unavailable.")
 	fs.Bool(ProposerVMUseCurrentHeightKey, false, "Have the ProposerVM always report the last accepted P-chain block height")
 	fs.Duration(ProposerVMMinBlockDelayKey, proposervm.DefaultMinBlockDelay, "Minimum delay to enforce when building a snowman++ block for the P-chain and X-chain")
 

@@ -156,6 +156,7 @@ const (
 	ConsensusAppConcurrencyKey                           = "consensus-app-concurrency"
 	ConsensusShutdownTimeoutKey                          = "consensus-shutdown-timeout"
 	ConsensusFrontierPollFrequencyKey                    = "consensus-frontier-poll-frequency"
+	CompactValidatorKey                                  = "compact-validator"
 	ProposerVMUseCurrentHeightKey                        = "proposervm-use-current-height"
 	ProposerVMMinBlockDelayKey                           = "proposervm-min-block-delay"
 	FdLimitKey                                           = "fd-limit"

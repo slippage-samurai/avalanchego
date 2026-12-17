@@ -1059,6 +1059,25 @@ func setupFile(t *testing.T, path string, fileName string, value string) {
 	require.NoError(os.WriteFile(filePath, []byte(value), 0o600))
 }
 
+func TestCompactValidatorHistory(t *testing.T) {
+	other := ids.GenerateTestID()
+	for _, compact := range []bool{false, true} {
+		v := setupViperFlags()
+		v.Set(NetworkNameKey, constants.UnitTestName)
+		v.Set(DataDirKey, t.TempDir())
+		v.Set(TrackSubnetsKey, other.String())
+		v.Set(CompactValidatorKey, compact)
+		cfg, err := GetNodeConfig(v)
+		require.NoError(t, err)
+		want := uint64(0)
+		if compact {
+			want = 16_384
+		}
+		require.Equal(t, want, cfg.SubnetConfigs[constants.PrimaryNetworkID].ProposerNumHistoricalBlocks)
+		require.Zero(t, cfg.SubnetConfigs[other].ProposerNumHistoricalBlocks)
+	}
+}
+
 func TestGetPrimaryNetworkConfigWithSnowQuorumSizeKey(t *testing.T) {
 	snowQuorumSize := 8
 	tests := map[string]struct {
