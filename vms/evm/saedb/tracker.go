@@ -75,6 +75,7 @@ type Config struct {
 }
 
 var (
+	ErrFirewoodArchive    = errors.New("Firewood 9000 requires pruning-enabled=true")
 	errZeroCommitInterval = errors.New("commit interval must be non-zero")
 	errCacheTooLarge      = fmt.Errorf("cache size exceeds maximum of %d MiB", maxCacheMiB)
 	errUnknownScheme      = errors.New("unknown trie database scheme")
@@ -91,7 +92,11 @@ func (c Config) Verify() error {
 		return fmt.Errorf("%w: SnapshotCacheMiB (%d)", errCacheTooLarge, c.SnapshotCacheMiB)
 	}
 	switch c.Scheme {
-	case "", firewood.Scheme, rawdb.HashScheme:
+	case firewood.Scheme:
+		if c.Archival {
+			return ErrFirewoodArchive
+		}
+	case "", rawdb.HashScheme:
 	default:
 		return fmt.Errorf("%w: %q", errUnknownScheme, c.Scheme)
 	}

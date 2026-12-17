@@ -1123,7 +1123,6 @@ func TestRecoveryStateAvailability(t *testing.T) {
 	const (
 		available availability = iota + 1
 		unavailable
-		unknown
 	)
 
 	tests := []struct {
@@ -1147,26 +1146,11 @@ func TestRecoveryStateAvailability(t *testing.T) {
 			},
 		},
 		{
-			name:           "firewood_archival",
+			name:           "firewood_commit_every_block",
 			scheme:         firewood.Scheme,
-			archival:       true,
-			commitInterval: defaultCommitInterval,
-			expectAvailable: func(height uint64) availability {
-				// The commitInterval is the MAXIMUM number of blocks before
-				// a state is persisted. The genesis is persisted separately.
-				if height == 0 || height == numBlocks {
-					return available
-				}
-				return unknown
-			},
-		},
-		{
-			name:           "firewood_archival_with_history",
-			scheme:         firewood.Scheme,
-			archival:       true,
 			commitInterval: 1,
 			expectAvailable: func(height uint64) availability {
-				if height <= numBlocks {
+				if height == numBlocks {
 					return available
 				}
 				return unavailable

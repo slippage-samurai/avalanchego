@@ -39,6 +39,7 @@ import (
 	"github.com/ava-labs/avalanchego/utils/logging"
 	"github.com/ava-labs/avalanchego/vms/evm/blocks"
 	"github.com/ava-labs/avalanchego/vms/evm/cmputils"
+	"github.com/ava-labs/avalanchego/vms/evm/firewood"
 	"github.com/ava-labs/avalanchego/vms/evm/saedb"
 	"github.com/ava-labs/avalanchego/vms/evm/saetest"
 	"github.com/ava-labs/avalanchego/vms/evm/saetest/escrow"
@@ -652,6 +653,14 @@ func TestDebugStandardTraceBlockToFile(t *testing.T) {
 	}
 }
 
+// Firewood reopens from the last settled state. Tracing requires the parent state.
+func (s *SUT) oldestRestartState() uint64 {
+	if s.rawVM.config.DBConfig.Scheme == firewood.Scheme {
+		return s.rawVM.last.settled.Load().Height()
+	}
+	return 0
+}
+
 // TestDebugIntermediateRoots verifies that debug_intermediateRoots returns one
 // root per transaction, the last of which is the block's post-execution root.
 func TestDebugIntermediateRoots(t *testing.T) {
@@ -670,12 +679,12 @@ func TestDebugIntermediateRoots(t *testing.T) {
 			opts: []sutOption{withCommitInterval(commitInterval)},
 		},
 		{
-			name: "firewood_archival_every",
-			opts: []sutOption{withFirewood(), withArchival(), withCommitInterval(1)},
+			name: "firewood_pruning_every",
+			opts: []sutOption{withFirewood(), withCommitInterval(1)},
 		},
 		{
-			name: "firewood_archival_interval",
-			opts: []sutOption{withFirewood(), withArchival(), withCommitInterval(commitInterval)},
+			name: "firewood_pruning_interval",
+			opts: []sutOption{withFirewood(), withCommitInterval(commitInterval)},
 		},
 	}
 
@@ -722,7 +731,12 @@ func TestDebugIntermediateRoots(t *testing.T) {
 			for _, block := range blks {
 				t.Run(fmt.Sprintf("block_%d", block.NumberU64()), func(t *testing.T) {
 					var roots []common.Hash
-					require.NoError(t, sut.CallContext(ctx, &roots, "debug_intermediateRoots", block.Hash()), "CallContext(debug_intermediateRoots)")
+					err := sut.CallContext(ctx, &roots, "debug_intermediateRoots", block.Hash())
+					if block.Height() <= sut.oldestRestartState() {
+						require.ErrorContains(t, err, "no state found")
+						return
+					}
+					require.NoError(t, err, "CallContext(debug_intermediateRoots)")
 
 					require.Len(t, roots, txsPerBlock, "one root per transaction")
 					assert.NotEqual(t, roots[0], roots[1], "each transfer changes state (nonce and balances)")
@@ -827,8 +841,6 @@ func TestStatefulRPCs(t *testing.T) {
 	}
 }
 
-// TestStatefulRPCsEveryHeight tests the stateful RPCs are available for all
-// block heights on multiple database configurations.
 func TestStatefulRPCsEveryHeight(t *testing.T) {
 	t.Parallel()
 
@@ -852,16 +864,16 @@ func TestStatefulRPCsEveryHeight(t *testing.T) {
 			opts: []sutOption{withCommitInterval(1)},
 		},
 		{
-			name: "firewood_archival",
-			opts: []sutOption{withFirewood(), withArchival(), withCommitInterval(saedb.DefaultCommitInterval)},
+			name: "firewood_default",
+			opts: []sutOption{withFirewood(), withCommitInterval(saedb.DefaultCommitInterval)},
 		},
 		{
 			name: "firewood_commit_every_block",
-			opts: []sutOption{withFirewood(), withArchival(), withCommitInterval(1)},
+			opts: []sutOption{withFirewood(), withCommitInterval(1)},
 		},
 		{
 			name: "firewood_commit_interval",
-			opts: []sutOption{withFirewood(), withArchival(), withCommitInterval(commitInterval)},
+			opts: []sutOption{withFirewood(), withCommitInterval(commitInterval)},
 		},
 	}
 	for _, tt := range tests {
@@ -921,11 +933,20 @@ func TestStatefulRPCsEveryHeight(t *testing.T) {
 				t.Run(fmt.Sprintf("block_%02d", height), func(t *testing.T) {
 					// checks `StateAtBlock`
 					got, err := sut.NonceAt(ctx, sender, new(big.Int).SetUint64(height))
+					oldest := sut.oldestRestartState()
+					if height < oldest {
+						require.ErrorContains(t, err, "no state found")
+						return
+					}
 					require.NoError(t, err, "NonceAt()")
 					assert.Equal(t, height, got, "NonceAt(): one transaction per block")
 
-					// Can't trace genesis
-					if height > 0 {
+					if height > 0 && height == oldest {
+						var result logger.ExecutionResult
+						err := sut.CallContext(ctx, &result, "debug_traceTransaction", txHashes[height-1])
+						require.ErrorContains(t, err, "no state found")
+					}
+					if height > oldest {
 						// Checks `StateAtTransaction`
 						sut.testRPC(ctx, t, rpcTest{
 							method: "debug_traceTransaction",

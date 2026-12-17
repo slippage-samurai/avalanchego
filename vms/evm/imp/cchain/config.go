@@ -140,8 +140,6 @@ func defaultConfig() config {
 	}
 }
 
-var errFirewoodArchive = errors.New("Firewood 9000 requires pruning-enabled=true")
-
 var errCompactArchive = errors.New("compact-validator requires pruning-enabled=true")
 var errCompactInterval = errors.New("commit-interval exceeds half the compact block history")
 
@@ -178,7 +176,7 @@ func parseConfig(snowCtx *snow.Context, b []byte) (config, error) {
 	}
 
 	if c.StateScheme == firewood.Scheme && !c.Pruning {
-		return config{}, errFirewoodArchive
+		return config{}, saedb.ErrFirewoodArchive
 	}
 	if snowCtx.BlockHistory > 0 {
 		if !c.Pruning {

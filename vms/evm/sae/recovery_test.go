@@ -171,10 +171,9 @@ func TestRecover(t *testing.T) {
 			numBlocks: commitInterval,
 		},
 		{
-			name:      "archival_firewood",
+			name:      "pruned_firewood_between_commits",
 			numBlocks: 10,
 			scheme:    firewood.Scheme,
-			archival:  true,
 		},
 		{
 			name:      "non_archival_firewood_before_first_trie_commit",

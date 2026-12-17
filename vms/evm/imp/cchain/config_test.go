@@ -37,9 +37,9 @@ import (
 func TestCompactValidatorConfig(t *testing.T) {
 	ctx := &snow.Context{BlockHistory: 16_384}
 	_, err := parseConfig(ctx, []byte(`{"pruning-enabled":false}`))
-	require.ErrorIs(t, err, errFirewoodArchive)
+	require.ErrorIs(t, err, saedb.ErrFirewoodArchive)
 	_, err = parseConfig(ctx, []byte(`{"state-scheme":"firewood","pruning-enabled":false}`))
-	require.ErrorIs(t, err, errFirewoodArchive)
+	require.ErrorIs(t, err, saedb.ErrFirewoodArchive)
 	_, err = parseConfig(ctx, []byte(`{"state-scheme":"hash","pruning-enabled":false}`))
 	require.ErrorIs(t, err, errCompactArchive)
 	_, err = parseConfig(ctx, []byte(`{"commit-interval":16384}`))
@@ -108,7 +108,7 @@ func TestParseConfig(t *testing.T) {
 		{
 			name:    "state/firewood_archive",
 			json:    `{"pruning-enabled":false}`,
-			wantErr: testerr.Is(errFirewoodArchive),
+			wantErr: testerr.Is(saedb.ErrFirewoodArchive),
 		},
 		{
 			name: "state/hash_archive",

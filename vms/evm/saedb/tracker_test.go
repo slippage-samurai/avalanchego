@@ -47,6 +47,11 @@ func TestNewTracker(t *testing.T) {
 			with: func(c *Config) { c.Scheme = firewood.Scheme },
 		},
 		{
+			name:    "firewood_archive",
+			with:    func(c *Config) { c.Scheme = firewood.Scheme; c.Archival = true },
+			wantErr: ErrFirewoodArchive,
+		},
+		{
 			name:    "zero_commit_interval",
 			with:    func(c *Config) { c.CommitInterval = 0 },
 			wantErr: errZeroCommitInterval,
