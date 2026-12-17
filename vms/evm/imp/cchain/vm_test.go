@@ -844,8 +844,9 @@ func TestStatefulRPCsReconstructExtraState(t *testing.T) {
 	)
 
 	tests := []struct {
-		name string
-		opts []sutOption
+		name          string
+		opts          []sutOption
+		firstRetained uint64
 	}{
 		{
 			name: "hashdb_pruning",
@@ -853,7 +854,9 @@ func TestStatefulRPCsReconstructExtraState(t *testing.T) {
 		},
 		{
 			name: "firewood_commit_interval",
-			opts: []sutOption{withScheme(firewood.Scheme), withCommitInterval(commitInterval)},
+			// Pruned Firewood reopens at the last settled root and replays the tip.
+			firstRetained: numBlocks - 1,
+			opts:          []sutOption{withScheme(firewood.Scheme), withCommitInterval(commitInterval)},
 		},
 	}
 
@@ -880,6 +883,10 @@ func TestStatefulRPCsReconstructExtraState(t *testing.T) {
 
 				for h := range numBlocks + 1 {
 					got, err := sut.EthClient().NonceAt(ctx, sender, new(big.Int).SetUint64(h))
+					if h < tt.firstRetained {
+						require.ErrorContains(t, err, "no state found for block")
+						continue
+					}
 					require.NoErrorf(t, err, "%T.NonceAt(%d)", sut.EthClient(), h)
 					assert.Equalf(t, h, got, "%T.NonceAt(%d): one export per block", sut.EthClient(), h)
 				}
@@ -1420,6 +1427,8 @@ func TestRestartWithSettledAsynchronousBlock(t *testing.T) {
 // TODO(StephenButtolph): Also crash with Firewood.
 func TestBootstrapSynchronousBlocks(t *testing.T) {
 	fixture, opts, _ := synchronousFixture(t)
+	// CaptureDB cannot roll back the separate Firewood file.
+	opts = append(opts, withScheme(rawdb.HashScheme))
 	heights := make(map[ids.ID]int, len(fixture.Blocks))
 	for i, blk := range fixture.Blocks {
 		heights[ids.ID(blk.Hash)] = i
@@ -1445,6 +1454,7 @@ func TestBootstrapSynchronousBlocks(t *testing.T) {
 			t.Parallel()
 
 			_, opts, clock := synchronousFixture(t)
+			opts = append(opts, withScheme(rawdb.HashScheme))
 			db := saetest.NewCaptureDB(saetest.CopyDB(t, funded), crashAfter)
 
 			dataDir := t.TempDir()
