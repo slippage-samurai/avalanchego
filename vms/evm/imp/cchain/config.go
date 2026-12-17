@@ -140,9 +140,6 @@ func defaultConfig() config {
 	}
 }
 
-var errCompactArchive = errors.New("compact-validator requires pruning-enabled=true")
-var errCompactInterval = errors.New("commit-interval exceeds half the compact block history")
-
 var errProductionCommitInterval = fmt.Errorf("production networks must use the commit interval %d", saedb.DefaultCommitInterval)
 
 // parseConfig parses b as a JSON-encoded [config]. This should be preferred
@@ -175,18 +172,6 @@ func parseConfig(snowCtx *snow.Context, b []byte) (config, error) {
 		)
 	}
 
-	if c.StateScheme == firewood.Scheme && !c.Pruning {
-		return config{}, saedb.ErrFirewoodArchive
-	}
-	if snowCtx.BlockHistory > 0 {
-		if !c.Pruning {
-			return config{}, errCompactArchive
-		}
-		// Recovery may need a full persistence interval and recent ancestors.
-		if c.CommitInterval > snowCtx.BlockHistory/2 {
-			return config{}, errCompactInterval
-		}
-	}
 	saeCfg := c.saeConfig(nil)
 	if err := saeCfg.RPCConfig.Verify(); err != nil {
 		return config{}, err

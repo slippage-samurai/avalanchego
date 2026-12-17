@@ -1469,11 +1469,6 @@ func GetNodeConfig(v *viper.Viper) (node.Config, error) {
 	}
 
 	primaryNetworkConfig := getPrimaryNetworkConfig(v)
-	if v.GetBool(CompactValidatorKey) {
-		// Keep four C-Chain commit intervals for summaries and crash recovery.
-		// Other tracked subnets retain their own policies.
-		primaryNetworkConfig.ProposerNumHistoricalBlocks = 16_384
-	}
 	if err := primaryNetworkConfig.ValidParameters(); err != nil {
 		return node.Config{}, fmt.Errorf("invalid consensus parameters: %w", err)
 	}

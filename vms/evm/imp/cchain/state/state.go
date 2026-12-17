@@ -167,13 +167,6 @@ func (s *State) Apply(height uint64, txs []*tx.Tx) error {
 			return fmt.Errorf("writing tx %s: %w", t.ID(), err)
 		}
 	}
-	if history := s.snowCtx.BlockHistory; history > 0 && height > history+1 {
-		// Only the per-height pointer expires. The atomic trie and shared
-		// memory still contain the full cross-chain state.
-		if err := batch.Delete(rootKey(height - history - 1)); err != nil {
-			return err
-		}
-	}
 	return s.commit(batch, height, ops)
 }
 

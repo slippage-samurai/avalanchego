@@ -34,18 +34,6 @@ import (
 	"github.com/ava-labs/avalanchego/vms/platformvm/warp/payload"
 )
 
-func TestCompactValidatorConfig(t *testing.T) {
-	ctx := &snow.Context{BlockHistory: 16_384}
-	_, err := parseConfig(ctx, []byte(`{"pruning-enabled":false}`))
-	require.ErrorIs(t, err, saedb.ErrFirewoodArchive)
-	_, err = parseConfig(ctx, []byte(`{"state-scheme":"firewood","pruning-enabled":false}`))
-	require.ErrorIs(t, err, saedb.ErrFirewoodArchive)
-	_, err = parseConfig(ctx, []byte(`{"state-scheme":"hash","pruning-enabled":false}`))
-	require.ErrorIs(t, err, errCompactArchive)
-	_, err = parseConfig(ctx, []byte(`{"commit-interval":16384}`))
-	require.ErrorIs(t, err, errCompactInterval)
-}
-
 func TestParseConfig(t *testing.T) {
 	// with applies mod to defaultConfig() so each override case asserts that its
 	// JSON field overrides the default while the rest are preserved.

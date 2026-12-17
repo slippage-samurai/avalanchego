@@ -59,8 +59,6 @@ type Context struct {
 	ValidatorState validators.State // interface for P-Chain validators
 	// Chain-specific directory where arbitrary data can be written
 	ChainDataDir string
-	// Local Primary Network history policy. Zero keeps all accepted blocks.
-	BlockHistory uint64
 }
 
 // Expose gatherer interface for unit testing.

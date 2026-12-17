@@ -205,12 +205,11 @@ func (vm *VM) Initialize(
 	codec := vm.parser.Codec()
 	vm.Spender = utxo.NewSpender(&vm.clock, codec)
 
-	state, err := state.NewWithHistory(
+	state, err := state.New(
 		vm.db,
 		vm.parser,
 		vm.registerer,
 		avmConfig.ChecksumsEnabled,
-		ctx.BlockHistory,
 	)
 	if err != nil {
 		return err

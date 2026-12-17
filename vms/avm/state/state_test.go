@@ -97,36 +97,6 @@ func (v *versions) GetState(blkID ids.ID) (Chain, bool) {
 	return c, ok
 }
 
-func TestPrunedBlockHistory(t *testing.T) {
-	require := require.New(t)
-	db := versiondb.New(memdb.New())
-	s, err := NewWithHistory(db, parser, prometheus.NewRegistry(), trackChecksums, 2)
-	require.NoError(err)
-	s.AddTx(populatedTx)
-	s.AddBlock(populatedBlk)
-	require.NoError(s.Commit())
-	parent := populatedBlkID
-	for height := uint64(2); height <= 4; height++ {
-		b, err := block.NewStandardBlock(parent, height, time.Now(), nil, parser.Codec())
-		require.NoError(err)
-		s.AddBlock(b)
-		require.NoError(s.Commit())
-		parent = b.ID()
-	}
-	for range 2 {
-		_, err = s.GetBlock(populatedBlkID)
-		require.ErrorIs(err, database.ErrNotFound)
-		_, err = s.GetBlockIDAtHeight(1)
-		require.ErrorIs(err, database.ErrNotFound)
-		_, err = s.GetBlockIDAtHeight(2)
-		require.NoError(err)
-		_, err = s.GetTx(populatedTxID)
-		require.NoError(err)
-		s, err = NewWithHistory(db, parser, prometheus.NewRegistry(), trackChecksums, 2)
-		require.NoError(err)
-	}
-}
-
 func TestState(t *testing.T) {
 	require := require.New(t)
 
